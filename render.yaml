@@ -1,0 +1,73 @@
+services:
+  # Oracle XE Database
+  - type: privateService
+    name: oracle
+    plan: osaka # Plan with 2GB RAM (Standard equivalent in current Render naming or just 'standard')
+    runtime: docker
+    dockerContext: .
+    dockerFilePath: Dockerfile.oracle
+    envVars:
+      # IMPORTANT: Manual action required in Render Dashboard for the following keys:
+      - key: ORACLE_PASSWORD
+        sync: false
+      - key: APP_USER
+        sync: false
+      - key: APP_USER_PASSWORD
+        sync: false
+    # Oracle XE requires at least 2GB RAM. Standard/Pro plan is mandatory.
+    numInstances: 1
+    ports:
+      - port: 1521
+        protocol: TCP
+    disk:
+      name: oracle-data
+      mountPath: /opt/oracle/oradata
+      sizeGB: 10
+
+  # Redis
+  - type: redis
+    name: redis
+    plan: free # Redis can run on free tier for this app
+    ipAllowList: [] # Only allow internal access
+
+  # FastAPI Application
+  - type: web
+    name: app
+    plan: starter # Starter (512MB) is enough for the FastAPI app
+    runtime: docker
+    dockerContext: .
+    dockerFilePath: Dockerfile
+    envVars:
+      - key: ORACLE_HOST
+        value: oracle
+      - key: ORACLE_PORT
+        value: "1521"
+      - key: ORACLE_SERVICE
+        value: XEPDB1
+      - key: ORACLE_APP_USER
+        fromService:
+          name: oracle
+          type: env
+          key: APP_USER
+      - key: ORACLE_APP_PASSWORD
+        fromService:
+          name: oracle
+          type: env
+          key: APP_USER_PASSWORD
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: redis
+          property: connectionString
+      - key: FMP_API_KEY # Manual action required in Render Dashboard
+        sync: false
+      - key: APP_ENV
+        value: production
+      - key: APP_SECRET_KEY
+        generateValue: true
+      - key: APP_ADMIN_MAIL # Manual action required
+        sync: false
+      - key: APP_ADMIN_PWD # Manual action required
+        sync: false
+    healthCheckPath: /health
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT

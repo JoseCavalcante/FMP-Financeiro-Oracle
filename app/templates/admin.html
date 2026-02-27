@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Painel Admin - Antigravity Financial{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <h2>🚀 Antigravity Financial</h2>
+        </div>
+        <div class="navbar-menu">
+            <span class="user-info">Admin: {{ current_user.email }}</span>
+            <a href="/auth/logout" class="btn btn-secondary">Sair</a>
+        </div>
+    </nav>
+
+    <div class="content">
+        <h1>Painel Administrativo</h1>
+
+        {% if request.query_params.get('success') %}
+        <div class="alert alert-success">
+            {{ request.query_params.get('success') }}
+        </div>
+        {% endif %}
+
+        {% if request.query_params.get('error') %}
+        <div class="alert alert-error">
+            {{ request.query_params.get('error') }}
+        </div>
+        {% endif %}
+
+        <!-- Usuários Pendentes -->
+        <section class="admin-section">
+            <h2>📋 Usuários Pendentes de Aprovação</h2>
+
+            {% if pending_users %}
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Email</th>
+                            <th>Data de Cadastro</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in pending_users %}
+                        <tr>
+                            <td>{{ user.id }}</td>
+                            <td>{{ user.email }}</td>
+                            <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                            <td class="actions">
+                                <form method="POST" action="/admin/approve/{{ user.id }}" style="display: inline;">
+                                    <button type="submit" class="btn btn-success btn-sm">Aprovar</button>
+                                </form>
+                                <form method="POST" action="/admin/reject/{{ user.id }}" style="display: inline;">
+                                    <button type="submit" class="btn btn-danger btn-sm"
+                                        onclick="return confirm('Tem certeza que deseja rejeitar este usuário?')">Rejeitar</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-state">Nenhum usuário pendente de aprovação.</p>
+            {% endif %}
+        </section>
+
+        <!-- Todos os Usuários -->
+        <section class="admin-section">
+            <h2>👥 Todos os Usuários</h2>
+
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Email</th>
+                            <th>Admin</th>
+                            <th>Status</th>
+                            <th>Data de Cadastro</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in all_users %}
+                        <tr>
+                            <td>{{ user.id }}</td>
+                            <td>{{ user.email }}</td>
+                            <td>
+                                {% if user.is_admin %}
+                                <span class="badge badge-admin">Admin</span>
+                                {% else %}
+                                <span class="badge badge-user">Usuário</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if user.is_approved %}
+                                <span class="badge badge-approved">Aprovado</span>
+                                {% else %}
+                                <span class="badge badge-pending">Pendente</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

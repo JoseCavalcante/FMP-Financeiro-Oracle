@@ -1,0 +1,91 @@
+services:
+  oracle:
+    image: gvenzl/oracle-xe:21-slim
+    container_name: antigravity_oracle
+    restart: unless-stopped
+    ports:
+      - "1521:1521"
+    env_file:
+      - .env
+    # Se quiser passar variáveis extras especificamente para o oracle:
+    # environment:
+    #   - ORACLE_PASSWORD=${ORACLE_PASSWORD}
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+    networks:
+      - antigravity_network
+    # IMPORTANTE: Oracle exige bastante memória e shared memory (shm) para rodar
+    shm_size: "1g"
+    # mem_limit: Dependendo da RAM da VPS, talvez seja necessário remover ou aumentar para evitar OOM Killer
+    mem_limit: 2g
+    cpus: 1.0 # Permite uso de até 1 CPU
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: antigravity_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/redis.conf
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    networks:
+      - antigravity_network
+    mem_limit: 512m
+    cpus: 0.5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    # Em VPS, geralmente usamos a imagem já "buildada" do Docker Hub
+    # Remova o comentário da linha 'build: .' apenas se for buildar o código fonte direto na VPS
+    image: jacn01/antigravity_financial_oracle:latest20260225
+    build: .
+    container_name: antigravity_oracle_app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    # Faz com que o app leia TODO o arquivo .env
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_healthy
+      oracle:
+        condition: service_healthy
+    networks:
+      - antigravity_network
+    mem_limit: 1g
+    cpus: 0.5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+networks:
+  antigravity_network:
+    driver: bridge
+
+volumes:
+  oracle_data:
